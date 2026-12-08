@@ -8,13 +8,18 @@ services:
 
   postgres:
     container_name: power_postgres
-    image: postgres
+    image: postgres:12-alpine
     volumes:
       - postgres_data:/var/lib/postgresql/data
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ustaw w .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       mynet:
 
@@ -24,20 +29,21 @@ services:
     volumes:
       - ./keycloakConfig:/tmp
     environment:
-      KEYCLOAK_USER: admin
-      KEYCLOAK_PASSWORD: admin
+      KEYCLOAK_USER: ${KEYCLOAK_ADMIN_USER:-admin}
+      KEYCLOAK_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?ustaw w .env}
       KEYCLOAK_IMPORT: /tmp/gliwson-realm.json
       DB_VENDOR: POSTGRES
       DB_ADDR: postgres
       DB_DATABASE: keycloak
       DB_USER: keycloak
-      DB_PASSWORD: password
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?ustaw w .env}
     ports:
-      - 8080:8080
+      - "127.0.0.1:8080:8080"
     networks:
       mynet:
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
   backend:
     container_name: power_backend
@@ -45,7 +51,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://database:3306/powerStation?serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: "root"
-      SPRING_DATASOURCE_PASSWORD: "root"
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?ustaw w .env}
       SPRING_REDIS_HOST: redis
       keycloak.auth-server-url: http://localhost:4200/auth
       KEYCLOAK_PROXY-URL: http://keycloak:8080/auth
@@ -62,26 +68,25 @@ services:
 
   database:
     container_name: 'power_database'
-    image: 'mysql:latest'
+    image: 'mysql:8.0'
     environment:
-      - MYSQL_ROOT_PASSWORD=root
-      - MYSQL_USER=root
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:?ustaw w .env}
       - MYSQL_DATABASE=powerStation
     networks:
       mynet:
 
   redis:
     container_name: 'power_redis'
-    image: redis
+    image: redis:6-alpine
     networks:
       mynet:
 
   rabbitmq:
     container_name: 'power_rabbit'
-    image: rabbitmq:3-management
+    image: rabbitmq:3.8-management
     environment:
-      - RABBITMQ_DEFAULT_USER=test
-      - RABBITMQ_DEFAULT_PASS=test
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER:-test}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASSWORD:?ustaw w .env}
     networks:
       mynet:
 
